@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tic Tac Toe AI Pro</title>
+<style>
+    * {
+        box-sizing: border-box;
+        font-family: 'Poppins', sans-serif;
+    }
+
+    body {
+        margin: 0;
+        height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at top, #001f3f, #000);
+        color: white;
+        overflow: hidden;
+    }
+
+    .game-container {
+        text-align: center;
+        position: relative;
+    }
+
+    h1 {
+        margin-bottom: 10px;
+        text-shadow: 0 0 20px #00ffff;
+        letter-spacing: 2px;
+    }
+
+    .scoreboard {
+        display: flex;
+        justify-content: center;
+        gap: 50px;
+        margin-bottom: 15px;
+        font-size: 1.2rem;
+    }
+
+    .score {
+        background: rgba(255,255,255,0.1);
+        padding: 10px 25px;
+        border-radius: 15px;
+        box-shadow: 0 0 15px rgba(0,255,255,0.3);
+    }
+
+    .board {
+        display: grid;
+        grid-template-columns: repeat(3, 110px);
+        grid-template-rows: repeat(3, 110px);
+        gap: 10px;
+        justify-content: center;
+        margin-bottom: 20px;
+    }
+
+    .cell {
+        width: 110px;
+        height: 110px;
+        background: rgba(255,255,255,0.08);
+        border-radius: 15px;
+        font-size: 2.7rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        box-shadow: 0 0 15px rgba(0,255,255,0.3);
+    }
+
+    .cell:hover {
+        transform: scale(1.08);
+        box-shadow: 0 0 20px #00ffff;
+    }
+
+    .cell.taken {
+        cursor: not-allowed;
+        color: #00ffff;
+        text-shadow: 0 0 10px #00ffff;
+    }
+
+    .status {
+        font-size: 1.2rem;
+        margin-bottom: 10px;
+        text-shadow: 0 0 10px #00ffff;
+    }
+
+    button {
+        background: #00ffff;
+        color: #001f3f;
+        border: none;
+        padding: 10px 25px;
+        font-size: 1rem;
+        border-radius: 25px;
+        cursor: pointer;
+        transition: 0.2s;
+        font-weight: bold;
+    }
+
+    button:hover {
+        background: #00c3c3;
+        transform: scale(1.05);
+    }
+
+    /* --- Winner Banner --- */
+    .winner-banner {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%) scale(0);
+        background: rgba(0, 255, 255, 0.1);
+        border: 3px solid #00ffff;
+        border-radius: 20px;
+        padding: 40px 60px;
+        text-align: center;
+        box-shadow: 0 0 40px #00ffff;
+        backdrop-filter: blur(8px);
+        transition: 0.5s ease;
+        z-index: 10;
+    }
+
+    .winner-banner.show {
+        transform: translate(-50%, -50%) scale(1);
+    }
+
+    .winner-banner h2 {
+        font-size: 2.5rem;
+        margin: 0 0 15px 0;
+        text-shadow: 0 0 20px #00ffff;
+    }
+
+    .winner-banner button {
+        margin-top: 10px;
+    }
+</style>
+</head>
+<body>
+
+<div class="game-container">
+    <h1>✨ Tic Tac Toe - AI Pro ✨</h1>
+
+    <div class="scoreboard">
+        <div class="score">👤 Player (X): <span id="playerScore">0</span></div>
+        <div class="score">🤖 AI (O): <span id="aiScore">0</span></div>
+        <div class="score">🤝 Tie: <span id="tieScore">0</span></div>
+    </div>
+
+    <div class="board" id="board"></div>
+    <div class="status" id="statusText">Your turn (X)</div>
+    <button id="restartBtn">Restart Game</button>
+
+    <!-- Winner Banner -->
+    <div class="winner-banner" id="winnerBanner">
+        <h2 id="winnerMessage"></h2>
+        <button id="playAgainBtn">Play Again</button>
+    </div>
+</div>
+
+<script>
+    const boardEl = document.getElementById("board");
+    const statusText = document.getElementById("statusText");
+    const restartBtn = document.getElementById("restartBtn");
+    const winnerBanner = document.getElementById("winnerBanner");
+    const winnerMessage = document.getElementById("winnerMessage");
+    const playAgainBtn = document.getElementById("playAgainBtn");
+
+    const playerScoreEl = document.getElementById("playerScore");
+    const aiScoreEl = document.getElementById("aiScore");
+    const tieScoreEl = document.getElementById("tieScore");
+
+    let playerScore = 0, aiScore = 0, tieScore = 0;
+    let board = ["", "", "", "", "", "", "", "", ""];
+    const player = "X";
+    const ai = "O";
+    let gameOver = false;
+
+    // Create cells
+    board.forEach((_, i) => {
+        const cell = document.createElement("div");
+        cell.classList.add("cell");
+        cell.dataset.index = i;
+        boardEl.appendChild(cell);
+    });
+
+    const cells = document.querySelectorAll(".cell");
+
+    cells.forEach(cell => cell.addEventListener("click", handleCellClick));
+    restartBtn.addEventListener("click", restartGame);
+    playAgainBtn.addEventListener("click", () => {
+        winnerBanner.classList.remove("show");
+        restartGame();
+    });
+
+    function handleCellClick(e) {
+        const idx = e.target.dataset.index;
+        if (board[idx] !== "" || gameOver) return;
+        makeMove(idx, player);
+        if (!checkWinner(board) && board.includes("")) {
+            setTimeout(aiMove, 400);
+        }
+    }
+
+    function makeMove(index, currentPlayer) {
+        board[index] = currentPlayer;
+        cells[index].textContent = currentPlayer;
+        cells[index].classList.add("taken");
+
+        const winner = checkWinner(board);
+        if (winner) {
+            gameOver = true;
+            if (winner === "tie") {
+                tieScore++;
+                tieScoreEl.textContent = tieScore;
+                showWinnerBanner("🤝 It's a Tie!");
+            } else if (winner === player) {
+                playerScore++;
+                playerScoreEl.textContent = playerScore;
+                showWinnerBanner("🎉 You Win!");
+            } else {
+                aiScore++;
+                aiScoreEl.textContent = aiScore;
+                showWinnerBanner("🤖 AI Wins!");
+            }
+        } else {
+            statusText.textContent = currentPlayer === player ? "AI's turn (O)" : "Your turn (X)";
+        }
+    }
+
+    function aiMove() {
+        const best = minimax(board, ai);
+        makeMove(best.index, ai);
+    }
+
+    function checkWinner(bd) {
+        const winPatterns = [
+            [0,1,2], [3,4,5], [6,7,8],
+            [0,3,6], [1,4,7], [2,5,8],
+            [0,4,8], [2,4,6]
+        ];
+
+        for (let pattern of winPatterns) {
+            const [a, b, c] = pattern;
+            if (bd[a] && bd[a] === bd[b] && bd[a] === bd[c]) {
+                return bd[a];
+            }
+        }
+
+        if (!bd.includes("")) return "tie";
+        return null;
+    }
+
+    // Minimax AI Algorithm
+    function minimax(newBoard, currentPlayer) {
+        const availSpots = newBoard.reduce((acc, val, i) => val === "" ? acc.concat(i) : acc, []);
+
+        const winner = checkWinner(newBoard);
+        if (winner === player) return { score: -10 };
+        if (winner === ai) return { score: 10 };
+        if (availSpots.length === 0) return { score: 0 };
+
+        const moves = [];
+
+        for (let i = 0; i < availSpots.length; i++) {
+            const move = {};
+            move.index = availSpots[i];
+            newBoard[availSpots[i]] = currentPlayer;
+
+            if (currentPlayer === ai) {
+                const result = minimax(newBoard, player);
+                move.score = result.score;
+            } else {
+                const result = minimax(newBoard, ai);
+                move.score = result.score;
+            }
+
+            newBoard[availSpots[i]] = "";
+            moves.push(move);
+        }
+
+        let bestMove;
+        if (currentPlayer === ai) {
+            let bestScore = -Infinity;
+            for (let i = 0; i < moves.length; i++) {
+                if (moves[i].score > bestScore) {
+                    bestScore = moves[i].score;
+                    bestMove = i;
+                }
+            }
+        } else {
+            let bestScore = Infinity;
+            for (let i = 0; i < moves.length; i++) {
+                if (moves[i].score < bestScore) {
+                    bestScore = moves[i].score;
+                    bestMove = i;
+                }
+            }
+        }
+
+        return moves[bestMove];
+    }
+
+    function showWinnerBanner(message) {
+        winnerMessage.textContent = message;
+        winnerBanner.classList.add("show");
+    }
+
+    function restartGame() {
+        board = ["", "", "", "", "", "", "", "", ""];
+        gameOver = false;
+        statusText.textContent = "Your turn (X)";
+        cells.forEach(cell => {
+            cell.textContent = "";
+            cell.classList.remove("taken");
+        });
+    }
+</script>
+
+</body>
+</html>
